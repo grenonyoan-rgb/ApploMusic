@@ -1,5 +1,5 @@
 """
-Backend local FastAPI + yt_dlp (module Python) + ffmpeg + cache permanent YouTube
+Backend local FastAPI + yt_dlp (module Python) + ffmpeg + cache partagé JSONBin
 pour ApploMusic.
 
 Lancement : python -m fastapi dev main.py
@@ -19,12 +19,14 @@ import unicodedata
 from contextlib import asynccontextmanager
 from typing import Any
 
+import httpx
 import yt_dlp
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 
 CACHE_FILE = "youtube_cache.json"
+JSONBIN_URL_TEMPLATE = "https://api.jsonbin.io/v3/b/{bin_id}"
 
 MAX_DURATION_DIFF_SECONDS = 10.0
 MIN_MATCH_SCORE = 60.0
@@ -45,8 +47,11 @@ POSITIVE_AUDIO_KEYWORDS = (
 ACTIVE_PIPELINES = set()
 RECENT_ERRORS = {}
 
+JSONBIN_BIN_ID = os.environ.get("JSONBIN_BIN_ID", "").strip()
+JSONBIN_KEY = os.environ.get("JSONBIN_KEY", "").strip()
 
-def load_cache() -> dict[str, str]:
+
+def load_local_cache() -> dict[str, str]:
     if not os.path.isfile(CACHE_FILE):
         return {}
     try:
@@ -59,7 +64,7 @@ def load_cache() -> dict[str, str]:
     return {}
 
 
-def save_cache(cache: dict[str, str]) -> None:
+def save_local_cache(cache: dict[str, str]) -> None:
     try:
         with open(CACHE_FILE, "w", encoding="utf-8") as f:
             json.dump(cache, f, ensure_ascii=False, indent=2)
@@ -67,7 +72,46 @@ def save_cache(cache: dict[str, str]) -> None:
         pass
 
 
-CACHE = load_cache()
+def load_remote_cache() -> dict[str, str]:
+    if not JSONBIN_BIN_ID or not JSONBIN_KEY:
+        return {}
+    try:
+        url = JSONBIN_URL_TEMPLATE.format(bin_id=JSONBIN_BIN_ID) + "/latest"
+        headers = {"X-Master-Key": JSONBIN_KEY}
+        resp = httpx.get(url, headers=headers, timeout=10.0)
+        if resp.status_code != 200:
+            print(f"[JSONBIN] load status={resp.status_code}")
+            return {}
+        payload = resp.json()
+        record = payload.get("record")
+        if isinstance(record, dict):
+            return {str(k): str(v) for k, v in record.items() if k != "init"}
+    except Exception as exc:
+        print(f"[JSONBIN] load error: {exc}")
+    return {}
+
+
+def save_remote_cache(cache: dict[str, str]) -> None:
+    if not JSONBIN_BIN_ID or not JSONBIN_KEY:
+        return
+    try:
+        url = JSONBIN_URL_TEMPLATE.format(bin_id=JSONBIN_BIN_ID)
+        headers = {
+            "X-Master-Key": JSONBIN_KEY,
+            "Content-Type": "application/json",
+        }
+        resp = httpx.put(url, headers=headers, json=cache, timeout=10.0)
+        if resp.status_code != 200:
+            print(f"[JSONBIN] save status={resp.status_code}")
+    except Exception as exc:
+        print(f"[JSONBIN] save error: {exc}")
+
+
+CACHE = {}
+if JSONBIN_BIN_ID and JSONBIN_KEY:
+    CACHE = load_remote_cache()
+if not CACHE:
+    CACHE = load_local_cache()
 
 
 def cache_key(artist: str, title: str) -> str:
@@ -80,7 +124,10 @@ def get_cached_url(artist: str, title: str) -> str | None:
 
 def set_cached_url(artist: str, title: str, video_url: str) -> None:
     CACHE[cache_key(artist, title)] = video_url
-    save_cache(CACHE)
+    if JSONBIN_BIN_ID and JSONBIN_KEY:
+        save_remote_cache(CACHE)
+    else:
+        save_local_cache(CACHE)
 
 
 def resolve_ffmpeg_path():
@@ -155,7 +202,7 @@ async def lifespan(_app):
         terminate_pipeline(yt_proc, ff_proc)
 
 
-app = FastAPI(title="ApploMusic Streaming", version="5.0.0", lifespan=lifespan)
+app = FastAPI(title="ApploMusic Streaming", version="6.0.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=False,
                    allow_methods=["*"], allow_headers=["*"])
 
@@ -346,6 +393,7 @@ async def health_check():
         "status": "ok",
         "yt_dlp_module": getattr(yt_dlp.version, "__version__", "unknown"),
         "cache_entries": len(CACHE),
+        "cache_backend": "jsonbin" if (JSONBIN_BIN_ID and JSONBIN_KEY) else "local",
         "ffmpeg_path": ffmpeg_path,
         "ffmpeg_exists": bool(ffmpeg_path),
         "active_pipelines": len(ACTIVE_PIPELINES),
