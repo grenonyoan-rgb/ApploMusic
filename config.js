@@ -39,7 +39,7 @@ window.APP_CONFIG = {
   DEEZER_API_BASE: "https://api.deezer.com",
   SPOTIFY_AUTH_URL: "https://accounts.spotify.com/api/token",
   SPOTIFY_API_BASE: "https://api.spotify.com/v1",
-  BACKEND_API_BASE: "http://localhost:8000",
+  BACKEND_API_BASE: "https://applomusic.onrender.com",
 
   /**
    * Délai d'anti-rebond (debounce) de la barre de recherche en millisecondes.
