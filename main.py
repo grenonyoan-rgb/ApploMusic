@@ -50,7 +50,7 @@ RECENT_ERRORS = {}
 JSONBIN_BIN_ID = os.environ.get("JSONBIN_BIN_ID", "").strip()
 JSONBIN_KEY = os.environ.get("JSONBIN_KEY", "").strip()
 
-PROXY_URL = "https://choosing-negotiations-lessons-pointed.trycloudflare.com"
+PROXY_URL = "https://several-sensors-flags-common.trycloudflare.com"
 
 
 def load_local_cache() -> dict[str, str]:
