@@ -50,7 +50,8 @@ RECENT_ERRORS = {}
 JSONBIN_BIN_ID = os.environ.get("JSONBIN_BIN_ID", "").strip()
 JSONBIN_KEY = os.environ.get("JSONBIN_KEY", "").strip()
 
-PROXY_URL = "https://several-sensors-flags-common.trycloudflare.com"
+# Le proxy yt-dlp doit utiliser http://, pas https://
+PROXY_URL = "http://several-sensors-flags-common.trycloudflare.com"
 
 
 def load_local_cache() -> dict[str, str]:
@@ -204,7 +205,7 @@ async def lifespan(_app):
         terminate_pipeline(yt_proc, ff_proc)
 
 
-app = FastAPI(title="ApploMusic Streaming", version="6.0.1", lifespan=lifespan)
+app = FastAPI(title="ApploMusic Streaming", version="6.0.2", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=False,
                    allow_methods=["*"], allow_headers=["*"])
 
