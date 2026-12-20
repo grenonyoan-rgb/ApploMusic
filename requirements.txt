@@ -2,3 +2,5 @@ fastapi
 uvicorn
 yt-dlp
 httpx
+requests
+curl_cffi
