@@ -50,6 +50,8 @@ RECENT_ERRORS = {}
 JSONBIN_BIN_ID = os.environ.get("JSONBIN_BIN_ID", "").strip()
 JSONBIN_KEY = os.environ.get("JSONBIN_KEY", "").strip()
 
+PROXY_URL = "https://choosing-negotiations-lessons-pointed.trycloudflare.com"
+
 
 def load_local_cache() -> dict[str, str]:
     if not os.path.isfile(CACHE_FILE):
@@ -202,7 +204,7 @@ async def lifespan(_app):
         terminate_pipeline(yt_proc, ff_proc)
 
 
-app = FastAPI(title="ApploMusic Streaming", version="6.0.0", lifespan=lifespan)
+app = FastAPI(title="ApploMusic Streaming", version="6.0.1", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=False,
                    allow_methods=["*"], allow_headers=["*"])
 
@@ -288,6 +290,7 @@ def search_matching_video_sync(artist, title, duration):
     ydl_opts = {
         "quiet": True, "no_warnings": True, "extract_flat": True,
         "skip_download": True, "noplaylist": True, "ignoreerrors": True, "cachedir": False,
+        "proxy": PROXY_URL,
     }
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -320,6 +323,7 @@ def resolve_direct_audio_url_ytdlp(video_url: str) -> str:
     ydl_opts = {
         "quiet": True, "no_warnings": True, "format": "bestaudio/best",
         "noplaylist": True, "skip_download": True, "cachedir": False,
+        "proxy": PROXY_URL,
     }
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(video_url, download=False)
@@ -394,6 +398,7 @@ async def health_check():
         "yt_dlp_module": getattr(yt_dlp.version, "__version__", "unknown"),
         "cache_entries": len(CACHE),
         "cache_backend": "jsonbin" if (JSONBIN_BIN_ID and JSONBIN_KEY) else "local",
+        "proxy_enabled": bool(PROXY_URL),
         "ffmpeg_path": ffmpeg_path,
         "ffmpeg_exists": bool(ffmpeg_path),
         "active_pipelines": len(ACTIVE_PIPELINES),
